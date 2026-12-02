@@ -6,3 +6,5 @@ class ShapeType(Enum):
     LINE = "Лінія"
     RECTANGLE = "Прямокутник"
     ELLIPSE = "Еліпс"
+    LINE_WITH_CIRCLES = "Лінія з кружками"
+    CUBE = "Каркасний куб"

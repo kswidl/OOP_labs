@@ -7,6 +7,8 @@ from point import Point
 from line import Line
 from rectangle import Rectangle
 from ellipse import Ellipse
+from line_with_circles import LineWithCircles
+from cube import Cube
 
 
 class ToolTip:
@@ -209,6 +211,74 @@ class MyEditor:
                 **preview_style
             )
 
+        elif self.current_shape == ShapeType.LINE_WITH_CIRCLES:
+            self.canvas.create_line(
+                x1, y1, x2, y2,
+                fill="red",
+                width=1,
+                dash=(2, 2),
+                tags="preview"
+            )
+
+            radius = 5
+
+            for cx, cy in [(x1, y1), (x2, y2)]:
+                self.canvas.create_oval(
+                    cx - radius, cy - radius,
+                    cx + radius, cy + radius,
+                    fill="red",
+                    outline="red",
+                    width=1,
+                    tags="preview"
+                )
+
+        elif self.current_shape == ShapeType.CUBE:
+            dx = abs(x2 - x1)
+            dy = abs(y2 - y1)
+
+            offset_x = dx * 0.4
+            offset_y = dy * 0.4
+
+            self.canvas.create_rectangle(
+                x1 - dx, y1 - dy,
+                x1 + dx, y1 + dy,
+                **preview_style
+            )
+
+            self.canvas.create_rectangle(
+                x1 - dx + offset_x,
+                y1 - dy - offset_y,
+                x1 + dx + offset_x,
+                y1 + dy - offset_y,
+                **preview_style
+            )
+
+            for sx, sy, ex, ey in [
+                (
+                    x1 - dx, y1 - dy,
+                    x1 - dx + offset_x, y1 - dy - offset_y
+                ),
+                (
+                    x1 + dx, y1 - dy,
+                    x1 + dx + offset_x, y1 - dy - offset_y
+                ),
+                (
+                    x1 - dx, y1 + dy,
+                    x1 - dx + offset_x, y1 + dy - offset_y
+                ),
+                (
+                    x1 + dx, y1 + dy,
+                    x1 + dx + offset_x, y1 + dy - offset_y
+                )
+            ]:
+                self.canvas.create_line(
+                    sx, sy, ex, ey,
+                    fill="red",
+                    width=1,
+                    dash=(2, 2),
+                    tags="preview"
+                )
+
     def finish_drawing(self, event):
         self.canvas.delete("preview")
 
@@ -235,6 +305,12 @@ class MyEditor:
 
         elif self.current_shape == ShapeType.ELLIPSE:
             obj = Ellipse(x1, y1, x2, y2)
+
+        elif self.current_shape == ShapeType.LINE_WITH_CIRCLES:
+            obj = LineWithCircles(x1, y1, x2, y2)
+
+        elif self.current_shape == ShapeType.CUBE:
+            obj = Cube(x1, y1, x2, y2)
 
         else:
             return
