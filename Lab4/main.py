@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox
 from functools import partial
+import math
 
 from shape_type import ShapeType
 from point import Point
@@ -64,6 +65,7 @@ class MyEditor:
         self.start_y = 0
 
         self.tooltips = []
+        self.icons = []
 
         self.create_menu()
         self.create_toolbar()
@@ -124,6 +126,100 @@ class MyEditor:
 
         self.root.config(menu=self.menu)
 
+    def create_icon(self, shape_type):
+        image = tk.PhotoImage(width=40, height=32)
+
+        def pixel(x, y):
+            if 0 <= x < 40 and 0 <= y < 32:
+                image.put("black", (int(x), int(y)))
+
+        def draw_line(x1, y1, x2, y2):
+            x1, y1 = int(x1), int(y1)
+            x2, y2 = int(x2), int(y2)
+
+            dx = abs(x2 - x1)
+            dy = abs(y2 - y1)
+
+            sx = 1 if x1 < x2 else -1
+            sy = 1 if y1 < y2 else -1
+
+            error = dx - dy
+
+            while True:
+                pixel(x1, y1)
+
+                if x1 == x2 and y1 == y2:
+                    break
+
+                error2 = 2 * error
+
+                if error2 > -dy:
+                    error -= dy
+                    x1 += sx
+
+                if error2 < dx:
+                    error += dx
+                    y1 += sy
+
+        def draw_circle(cx, cy, radius, filled=False):
+            for x in range(-radius, radius + 1):
+                for y in range(-radius, radius + 1):
+                    distance = x * x + y * y
+
+                    if filled and distance <= radius * radius:
+                        pixel(cx + x, cy + y)
+                    elif not filled and abs(distance - radius * radius) <= radius:
+                        pixel(cx + x, cy + y)
+
+        def draw_rectangle(x1, y1, x2, y2):
+            draw_line(x1, y1, x2, y1)
+            draw_line(x2, y1, x2, y2)
+            draw_line(x2, y2, x1, y2)
+            draw_line(x1, y2, x1, y1)
+
+        def draw_ellipse(cx, cy, rx, ry):
+            for x in range(-rx, rx + 1):
+                value = 1 - (x * x) / (rx * rx)
+                if value >= 0:
+                    y = int(ry * math.sqrt(value))
+                    pixel(cx + x, cy + y)
+                    pixel(cx + x, cy - y)
+
+            for y in range(-ry, ry + 1):
+                value = 1 - (y * y) / (ry * ry)
+                if value >= 0:
+                    x = int(rx * math.sqrt(value))
+                    pixel(cx + x, cy + y)
+                    pixel(cx - x, cy + y)
+
+        if shape_type == ShapeType.POINT:
+            draw_circle(20, 16, 4, filled=True)
+
+        elif shape_type == ShapeType.LINE:
+            draw_line(6, 25, 34, 7)
+
+        elif shape_type == ShapeType.RECTANGLE:
+            draw_rectangle(7, 6, 33, 26)
+
+        elif shape_type == ShapeType.ELLIPSE:
+            draw_ellipse(20, 16, 14, 9)
+
+        elif shape_type == ShapeType.LINE_WITH_CIRCLES:
+            draw_line(8, 16, 32, 16)
+            draw_circle(8, 16, 5)
+            draw_circle(32, 16, 5)
+
+        elif shape_type == ShapeType.CUBE:
+            draw_rectangle(5, 11, 25, 29)
+            draw_rectangle(14, 4, 34, 22)
+
+            draw_line(5, 11, 14, 4)
+            draw_line(25, 11, 34, 4)
+            draw_line(5, 29, 14, 22)
+            draw_line(25, 29, 34, 22)
+
+        return image
+
     def create_toolbar(self):
         self.toolbar = tk.Frame(
             self.root,
@@ -133,12 +229,20 @@ class MyEditor:
         self.toolbar.pack(side=tk.TOP, fill=tk.X)
 
         for shape_type in ShapeType:
+            icon = self.create_icon(shape_type)
+            self.icons.append(icon)
+
             button = tk.Button(
                 self.toolbar,
-                text=shape_type.value,
-                command=partial(self.select_shape, shape_type)
+                image=icon,
+                command=partial(self.select_shape, shape_type),
+                width=40,
+                height=32,
+                padx=0,
+                pady=0,
+                bd=1
             )
-            button.pack(side=tk.LEFT, padx=2, pady=2)
+            button.pack(side=tk.LEFT, padx=1, pady=1)
 
             tooltip = ToolTip(button, shape_type.value)
             self.tooltips.append(tooltip)
