@@ -74,7 +74,12 @@ class MyEditor:
         self.shapes = [None] * self.max_shapes
         self.shape_count = 0
 
-        self.table = MyTable(self.root)
+        self.selected_index = None
+
+        self.table = MyTable(
+            self.root,
+            on_select=self.select_table_row
+        )
 
         self.start_x = 0
         self.start_y = 0
@@ -396,11 +401,45 @@ class MyEditor:
 
         self.table.refresh(objects)
 
+    def select_table_row(self, index):
+        self.selected_index = index
+        self.redraw()
+
     def redraw(self):
         self.canvas.delete("all")
 
         for i in range(self.shape_count):
-            self.shapes[i].show(self.canvas)
+            obj = self.shapes[i]
+
+            old_items = set(self.canvas.find_all())
+
+            obj.show(self.canvas)
+
+            new_items = [
+                item for item in self.canvas.find_all()
+                if item not in old_items
+            ]
+
+            if i == self.selected_index and new_items:
+                boxes = [
+                    self.canvas.bbox(item)
+                    for item in new_items
+                    if self.canvas.bbox(item) is not None
+                ]
+
+                if boxes:
+                    x1 = min(box[0] for box in boxes) - 5
+                    y1 = min(box[1] for box in boxes) - 5
+                    x2 = max(box[2] for box in boxes) + 5
+                    y2 = max(box[3] for box in boxes) + 5
+
+                    self.canvas.create_rectangle(
+                        x1, y1, x2, y2,
+                        outline="blue",
+                        width=2,
+                        dash=(4, 2),
+                        tags="selection"
+                    )
 
     def show_about(self):
         messagebox.showinfo(
