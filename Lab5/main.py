@@ -1,8 +1,10 @@
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import messagebox, filedialog
 from functools import partial
 import os
+import pickle
 
+from shape import Shape
 from shape_type import ShapeType
 from point import Point
 from line import Line
@@ -109,6 +111,19 @@ class MyEditor:
         self.menu = tk.Menu(self.root)
 
         file_menu = tk.Menu(self.menu, tearoff=0)
+
+        file_menu.add_command(
+            label="Зберегти",
+            command=self.save_shapes
+        )
+
+        file_menu.add_command(
+            label="Завантажити",
+            command=self.load_shapes
+        )
+
+        file_menu.add_separator()
+
         file_menu.add_command(
             label="Вихід",
             command=self.close
@@ -157,6 +172,89 @@ class MyEditor:
         )
 
         self.root.config(menu=self.menu)
+
+    def save_shapes(self):
+        file_path = filedialog.asksaveasfilename(
+            title="Зберегти об'єкти",
+            defaultextension=".pkl",
+            filetypes=[
+                ("Pickle files", "*.pkl"),
+                ("All files", "*.*")
+            ]
+        )
+
+        if not file_path:
+            return
+
+        try:
+            objects = self.shapes[:self.shape_count]
+
+            with open(file_path, "wb") as file:
+                pickle.dump(objects, file)
+
+            messagebox.showinfo(
+                "Збереження",
+                "Об'єкти успішно збережено!"
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Помилка",
+                f"Не вдалося зберегти об'єкти:\n{error}"
+            )
+
+    def load_shapes(self):
+        file_path = filedialog.askopenfilename(
+            title="Завантажити об'єкти",
+            filetypes=[
+                ("Pickle files", "*.pkl"),
+                ("All files", "*.*")
+            ]
+        )
+
+        if not file_path:
+            return
+
+        try:
+            with open(file_path, "rb") as file:
+                loaded_shapes = pickle.load(file)
+
+            if not isinstance(loaded_shapes, list):
+                raise ValueError("Файл має неправильний формат!")
+
+            if len(loaded_shapes) > self.max_shapes:
+                raise ValueError(
+                    "У файлі більше об'єктів, ніж дозволено програмою!"
+                )
+
+            if not all(
+                isinstance(obj, Shape) for obj in loaded_shapes
+            ):
+                raise ValueError(
+                    "Файл містить непідтримувані об'єкти!"
+                )
+
+            self.shapes = [None] * self.max_shapes
+
+            for i, obj in enumerate(loaded_shapes):
+                self.shapes[i] = obj
+
+            self.shape_count = len(loaded_shapes)
+            self.selected_index = None
+
+            self.redraw()
+            self.update_table()
+
+            messagebox.showinfo(
+                "Завантаження",
+                "Об'єкти успішно завантажено!"
+            )
+
+        except Exception as error:
+            messagebox.showerror(
+                "Помилка",
+                f"Не вдалося завантажити об'єкти:\n{error}"
+            )
 
     def create_icon(self, shape_type):
         icons = {
