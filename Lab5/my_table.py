@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
+from tkinter import messagebox
 
 
 class MyTable:
@@ -18,7 +19,7 @@ class MyTable:
 
         self.window = tk.Toplevel(self.parent)
         self.window.title("Таблиця об'єктів")
-        self.window.geometry("500x300")
+        self.window.geometry("500x340")
 
         self.window.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -39,9 +40,21 @@ class MyTable:
         self.tree.column("type", width=150, anchor="center")
         self.tree.column("coordinates", width=250, anchor="center")
 
-        self.tree.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+        self.tree.pack(
+            fill=tk.BOTH,
+            expand=True,
+            padx=5,
+            pady=5
+        )
 
         self.tree.bind("<<TreeviewSelect>>", self.select_row)
+
+        delete_button = tk.Button(
+            self.window,
+            text="Видалити об'єкт",
+            command=self.delete_row
+        )
+        delete_button.pack(pady=8)
 
         self.refresh()
 
@@ -75,6 +88,25 @@ class MyTable:
 
         if selected:
             self.on_select(int(selected[0]))
+
+    def delete_row(self):
+        if self.tree is None:
+            return
+
+        selected = self.tree.selection()
+
+        if not selected:
+            messagebox.showwarning(
+                "Увага",
+                "Спочатку виберіть об'єкт у таблиці!",
+                parent=self.window
+            )
+            return
+
+        index = int(selected[0])
+
+        if self.on_delete is not None:
+            self.on_delete(index)
 
     def close(self):
         if self.window is not None:

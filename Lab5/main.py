@@ -78,7 +78,8 @@ class MyEditor:
 
         self.table = MyTable(
             self.root,
-            on_select=self.select_table_row
+            on_select=self.select_table_row,
+            on_delete=self.delete_table_row
         )
 
         self.start_x = 0
@@ -404,6 +405,21 @@ class MyEditor:
     def select_table_row(self, index):
         self.selected_index = index
         self.redraw()
+
+    def delete_table_row(self, index):
+        if index < 0 or index >= self.shape_count:
+            return
+
+        for i in range(index, self.shape_count - 1):
+            self.shapes[i] = self.shapes[i + 1]
+
+        self.shape_count -= 1
+        self.shapes[self.shape_count] = None
+
+        self.selected_index = None
+
+        self.redraw()
+        self.update_table()
 
     def redraw(self):
         self.canvas.delete("all")
