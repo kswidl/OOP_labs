@@ -42,6 +42,26 @@ yMax_entry.pack()
 processes = []
 
 folder = os.path.dirname(os.path.abspath(__file__))
+parameters_file = os.path.join(folder, "parameters.txt")
+
+# Номер оновлення параметрів
+request_id = 0
+
+
+# Записуємо нові параметри у файл
+def write_parameters(nPoint, xMin, xMax, yMin, yMax):
+    global request_id
+
+    request_id += 1
+
+    temp_file = parameters_file + ".tmp"
+
+    with open(temp_file, "w", encoding="utf-8") as file:
+        file.write(
+            f"{request_id} {nPoint} {xMin} {xMax} {yMin} {yMax}"
+        )
+
+    os.replace(temp_file, parameters_file)
 
 
 # Завершуємо програму за PID-файлом
@@ -67,7 +87,7 @@ def stop_by_pid(filename):
                 os.remove(pid_file)
 
 
-# Закриваємо попередні програми
+# Закриваємо програми
 def stop_programs():
     for process in processes:
         if process.poll() is None:
@@ -88,10 +108,8 @@ def stop_programs():
     stop_by_pid("Object3.pid")
 
 
-# Запуск Object2 та Object3
+# Запуск або оновлення програм
 def start_programs():
-    stop_programs()
-
     try:
         nPoint = int(nPoint_entry.get())
         xMin = int(xMin_entry.get())
@@ -100,44 +118,46 @@ def start_programs():
         yMax = int(yMax_entry.get())
 
         if nPoint <= 0:
-            raise ValueError("Кількість точок повинна бути більшою за 0")
+            raise ValueError(
+                "Кількість точок повинна бути більшою за 0"
+            )
 
         if xMin > xMax or yMin > yMax:
-            raise ValueError("Мінімальне значення не може бути більшим за максимальне")
+            raise ValueError(
+                "Мінімальне значення не може бути більшим за максимальне"
+            )
 
     except ValueError as error:
         messagebox.showerror("Помилка", str(error))
         return
 
-    object2_path = os.path.join(folder, "Object2.py")
-    object3_path = os.path.join(folder, "Object3.py")
-
     try:
+        # Записуємо нові параметри
+        write_parameters(nPoint, xMin, xMax, yMin, yMax)
+
+        # Перевіряємо, чи працюють обидві програми
+        if len(processes) == 2 and all(
+            process.poll() is None for process in processes
+        ):
+            return
+
+        # Якщо одна з програм не працює,
+        # закриваємо попередні екземпляри
+        if processes:
+            stop_programs()
+        else:
+            stop_by_pid("Object2.pid")
+            stop_by_pid("Object3.pid")
+
+        object2_path = os.path.join(folder, "Object2.py")
+        object3_path = os.path.join(folder, "Object3.py")
+
         # Запускаємо Object2
         object2 = subprocess.Popen(
-            [
-                sys.executable,
-                "-u",
-                object2_path,
-                str(nPoint),
-                str(xMin),
-                str(xMax),
-                str(yMin),
-                str(yMax)
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True
+            [sys.executable, object2_path]
         )
 
         processes.append(object2)
-
-        # Очікуємо повідомлення про запис даних у Clipboard
-        message = object2.stdout.readline()
-
-        if not message:
-            error = object2.stderr.read()
-            raise RuntimeError(error or "Object2 не запустилася")
 
         # Запускаємо Object3
         object3 = subprocess.Popen(
@@ -154,6 +174,10 @@ def start_programs():
 # Закриття програм
 def close_program():
     stop_programs()
+
+    if os.path.exists(parameters_file):
+        os.remove(parameters_file)
+
     root.destroy()
 
 

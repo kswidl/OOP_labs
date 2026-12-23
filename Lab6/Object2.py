@@ -1,6 +1,5 @@
 import tkinter as tk
 import random
-import sys
 import subprocess
 import os
 import atexit
@@ -9,6 +8,7 @@ import atexit
 # Зберігаємо PID програми
 folder = os.path.dirname(os.path.abspath(__file__))
 pid_file = os.path.join(folder, "Object2.pid")
+parameters_file = os.path.join(folder, "parameters.txt")
 
 with open(pid_file, "w") as file:
     file.write(str(os.getpid()))
@@ -21,23 +21,6 @@ def remove_pid_file():
 
 
 atexit.register(remove_pid_file)
-
-
-# Отримуємо параметри від головної програми
-nPoint = int(sys.argv[1])
-xMin = int(sys.argv[2])
-xMax = int(sys.argv[3])
-yMin = int(sys.argv[4])
-yMax = int(sys.argv[5])
-
-
-# Створюємо точки
-points = []
-
-for i in range(nPoint):
-    x = random.randint(xMin, xMax)
-    y = random.randint(yMin, yMax)
-    points.append((x, y))
 
 
 # Створюємо вікно
@@ -57,24 +40,79 @@ label.pack(pady=10)
 text = tk.Text(root, width=35, height=15)
 text.pack(padx=10, pady=10)
 
-for x, y in points:
-    text.insert(tk.END, f"{x} {y}\n")
+
+# Зберігаємо номер останнього оновлення
+last_request_id = None
 
 
-# Копіюємо точки в системний Clipboard
-clipboard_data = ""
+# Генеруємо та відображаємо нові точки
+def generate_points(nPoint, xMin, xMax, yMin, yMax):
+    points = []
 
-for x, y in points:
-    clipboard_data += f"{x} {y}\n"
+    for i in range(nPoint):
+        x = random.randint(xMin, xMax)
+        y = random.randint(yMin, yMax)
+        points.append((x, y))
 
-subprocess.run(
-    ["clip.exe"],
-    input=clipboard_data,
-    text=True
-)
+    # Оновлюємо текстове поле
+    text.delete("1.0", tk.END)
 
-print("Дані скопійовано в Clipboard:")
-print(clipboard_data)
+    for x, y in points:
+        text.insert(tk.END, f"{x} {y}\n")
+
+    # Формуємо текст для Clipboard
+    clipboard_data = ""
+
+    for x, y in points:
+        clipboard_data += f"{x} {y}\n"
+
+    # Копіюємо нові координати
+    subprocess.run(
+        ["clip.exe"],
+        input=clipboard_data,
+        text=True,
+        check=True
+    )
+
+    print("Дані оновлено в Clipboard:")
+    print(clipboard_data)
+
+
+# Перевіряємо наявність нових параметрів
+def check_parameters():
+    global last_request_id
+
+    try:
+        with open(parameters_file, "r", encoding="utf-8") as file:
+            data = file.read().strip()
+
+        values = list(map(int, data.split()))
+
+        if len(values) != 6:
+            raise ValueError("Неправильний формат параметрів")
+
+        request_id, nPoint, xMin, xMax, yMin, yMax = values
+
+        if request_id != last_request_id:
+            if nPoint <= 0 or xMin > xMax or yMin > yMax:
+                raise ValueError("Некоректні параметри")
+
+            generate_points(nPoint, xMin, xMax, yMin, yMax)
+
+            last_request_id = request_id
+
+    except FileNotFoundError:
+        pass
+
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        print("Помилка оновлення:", error)
+
+    # Повторюємо перевірку через 500 мс
+    root.after(500, check_parameters)
+
+
+# Запускаємо перевірку параметрів
+root.after(100, check_parameters)
 
 
 root.mainloop()

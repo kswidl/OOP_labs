@@ -26,29 +26,30 @@ root.title("Object3 - Графік")
 root.geometry("700x500+820+150")
 
 
-# Отримуємо дані з Clipboard
-try:
-    clipboard_data = root.clipboard_get()
-
-    points = []
-
-    for line in clipboard_data.strip().split("\n"):
-        x, y = map(int, line.split())
-        points.append((x, y))
-
-    # Сортуємо точки за зростанням x
-    points.sort(key=lambda point: point[0])
-
-except Exception:
-    points = []
-
-
 # Створюємо область для графіка
 canvas = tk.Canvas(root, width=650, height=400, bg="white")
 canvas.pack(padx=10, pady=10)
 
 
-if points:
+# Зберігаємо попередні дані
+last_clipboard_data = None
+
+
+# Будуємо графік
+def draw_graph(points):
+    canvas.delete("all")
+
+    if not points:
+        canvas.create_text(
+            325, 200,
+            text="Немає даних у Clipboard",
+            font=("Arial", 14)
+        )
+        return
+
+    # Сортуємо точки за зростанням X
+    points.sort(key=lambda point: point[0])
+
     x_values = [point[0] for point in points]
     y_values = [point[1] for point in points]
 
@@ -101,12 +102,35 @@ if points:
             width=2
         )
 
-else:
-    canvas.create_text(
-        325, 200,
-        text="Немає даних у Clipboard",
-        font=("Arial", 14)
-    )
+
+# Перевіряємо Clipboard на наявність нових даних
+def check_clipboard():
+    global last_clipboard_data
+
+    try:
+        clipboard_data = root.clipboard_get()
+
+        if clipboard_data != last_clipboard_data:
+            points = []
+
+            for line in clipboard_data.strip().split("\n"):
+                if line.strip():
+                    x, y = map(int, line.split())
+                    points.append((x, y))
+
+            draw_graph(points)
+
+            last_clipboard_data = clipboard_data
+
+    except (tk.TclError, ValueError):
+        pass
+
+    # Повторюємо перевірку через 500 мс
+    root.after(500, check_clipboard)
+
+
+# Запускаємо перевірку Clipboard
+root.after(300, check_clipboard)
 
 
 root.mainloop()
