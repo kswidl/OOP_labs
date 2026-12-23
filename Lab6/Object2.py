@@ -10,14 +10,24 @@ folder = os.path.dirname(os.path.abspath(__file__))
 pid_file = os.path.join(folder, "Object2.pid")
 parameters_file = os.path.join(folder, "parameters.txt")
 
+my_pid = os.getpid()
+
 with open(pid_file, "w") as file:
-    file.write(str(os.getpid()))
+    file.write(str(my_pid))
 
 
 # Видаляємо PID-файл після завершення програми
 def remove_pid_file():
     if os.path.exists(pid_file):
-        os.remove(pid_file)
+        try:
+            with open(pid_file, "r") as file:
+                saved_pid = int(file.read().strip())
+
+            if saved_pid == my_pid:
+                os.remove(pid_file)
+
+        except (ValueError, OSError):
+            pass
 
 
 atexit.register(remove_pid_file)
@@ -26,7 +36,7 @@ atexit.register(remove_pid_file)
 # Створюємо вікно
 root = tk.Tk()
 root.title("Object2 - Точки")
-root.geometry("350x400+450+150")
+root.geometry("350x400+390+150")
 
 
 # Відображаємо точки
@@ -57,13 +67,10 @@ def generate_points(nPoint, xMin, xMax, yMin, yMax):
     # Оновлюємо текстове поле
     text.delete("1.0", tk.END)
 
-    for x, y in points:
-        text.insert(tk.END, f"{x} {y}\n")
-
-    # Формуємо текст для Clipboard
     clipboard_data = ""
 
     for x, y in points:
+        text.insert(tk.END, f"{x} {y}\n")
         clipboard_data += f"{x} {y}\n"
 
     # Копіюємо нові координати
@@ -113,6 +120,5 @@ def check_parameters():
 
 # Запускаємо перевірку параметрів
 root.after(100, check_parameters)
-
 
 root.mainloop()

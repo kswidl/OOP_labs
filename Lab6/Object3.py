@@ -7,14 +7,24 @@ import atexit
 folder = os.path.dirname(os.path.abspath(__file__))
 pid_file = os.path.join(folder, "Object3.pid")
 
+my_pid = os.getpid()
+
 with open(pid_file, "w") as file:
-    file.write(str(os.getpid()))
+    file.write(str(my_pid))
 
 
 # Видаляємо PID-файл після завершення програми
 def remove_pid_file():
     if os.path.exists(pid_file):
-        os.remove(pid_file)
+        try:
+            with open(pid_file, "r") as file:
+                saved_pid = int(file.read().strip())
+
+            if saved_pid == my_pid:
+                os.remove(pid_file)
+
+        except (ValueError, OSError):
+            pass
 
 
 atexit.register(remove_pid_file)
@@ -23,7 +33,7 @@ atexit.register(remove_pid_file)
 # Створюємо вікно
 root = tk.Tk()
 root.title("Object3 - Графік")
-root.geometry("700x500+820+150")
+root.geometry("700x500+760+150")
 
 
 # Створюємо область для графіка
@@ -58,19 +68,64 @@ def draw_graph(points):
     y_min = min(y_values)
     y_max = max(y_values)
 
+    # Межі області графіка
+    left = 70
+    right = 620
+    top = 40
+    bottom = 350
+
+    # Перетворюємо координату X
     def get_x(x):
         if x_max == x_min:
-            return 325
-        return 50 + (x - x_min) * 550 / (x_max - x_min)
+            return (left + right) / 2
 
+        return left + (x - x_min) * (right - left) / (x_max - x_min)
+
+    # Перетворюємо координату Y
     def get_y(y):
         if y_max == y_min:
-            return 200
-        return 350 - (y - y_min) * 300 / (y_max - y_min)
+            return (top + bottom) / 2
 
-    # Малюємо осі
+        return bottom - (y - y_min) * (bottom - top) / (y_max - y_min)
+
+    # Малюємо координатні осі
     canvas.create_line(50, 370, 50, 20, arrow=tk.LAST)
-    canvas.create_line(30, 350, 620, 350, arrow=tk.LAST)
+    canvas.create_line(30, 350, 635, 350, arrow=tk.LAST)
+
+    # Додаємо числові підписи осі X
+    for i in range(5):
+        value = x_min + (x_max - x_min) * i / 4
+        position = left + (right - left) * i / 4
+
+        canvas.create_line(
+            position, 350,
+            position, 356
+        )
+
+        canvas.create_text(
+            position, 370,
+            text=f"{value:.1f}"
+        )
+
+    # Додаємо числові підписи осі Y
+    for i in range(5):
+        value = y_min + (y_max - y_min) * i / 4
+        position = bottom - (bottom - top) * i / 4
+
+        canvas.create_line(
+            44, position,
+            50, position
+        )
+
+        canvas.create_text(
+            28, position,
+            text=f"{value:.1f}",
+            anchor=tk.E
+        )
+
+    # Підписи осей
+    canvas.create_text(625, 390, text="X")
+    canvas.create_text(35, 20, text="Y")
 
     # Малюємо точки та підписи
     for x, y in points:
@@ -131,6 +186,5 @@ def check_clipboard():
 
 # Запускаємо перевірку Clipboard
 root.after(300, check_clipboard)
-
 
 root.mainloop()

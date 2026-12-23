@@ -3,12 +3,13 @@ from tkinter import messagebox
 import subprocess
 import sys
 import os
+import time
 
 
 # Створюємо головне вікно
 root = tk.Tk()
 root.title("Lab6 - Головна програма")
-root.geometry("350x350")
+root.geometry("350x350+20+150")
 
 
 # Поля для введення параметрів
@@ -44,7 +45,6 @@ processes = []
 folder = os.path.dirname(os.path.abspath(__file__))
 parameters_file = os.path.join(folder, "parameters.txt")
 
-# Номер оновлення параметрів
 request_id = 0
 
 
@@ -64,34 +64,103 @@ def write_parameters(nPoint, xMin, xMax, yMin, yMax):
     os.replace(temp_file, parameters_file)
 
 
-# Завершуємо програму за PID-файлом
-def stop_by_pid(filename):
+# Перевіряємо, чи є процес потрібною програмою
+def get_program_pid(filename, script_name):
+    pid_file = os.path.join(folder, filename)
+
+    if not os.path.exists(pid_file):
+        return None
+
+    try:
+        with open(pid_file, "r") as file:
+            pid = int(file.read().strip())
+
+        command = (
+            f"$p = Get-CimInstance Win32_Process "
+            f"-Filter 'ProcessId = {pid}'; "
+            f"if ($p) {{ $p.CommandLine }}"
+        )
+
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", command],
+            capture_output=True,
+            text=True,
+            creationflags=subprocess.CREATE_NO_WINDOW
+        )
+
+        command_line = os.path.normcase(result.stdout.strip())
+        expected_path = os.path.normcase(
+            os.path.join(folder, script_name)
+        )
+
+        if expected_path in command_line:
+            return pid
+
+    except (ValueError, OSError, subprocess.SubprocessError):
+        pass
+
+    # Видаляємо застарілий PID-файл
+    if os.path.exists(pid_file):
+        os.remove(pid_file)
+
+    return None
+
+
+# Завершуємо програму за PID
+def stop_by_pid(filename, script_name):
+    pid = get_program_pid(filename, script_name)
+
+    if pid is not None:
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/T", "/F"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
     pid_file = os.path.join(folder, filename)
 
     if os.path.exists(pid_file):
-        try:
-            with open(pid_file, "r") as file:
-                pid = int(file.read().strip())
-
-            subprocess.run(
-                ["taskkill", "/PID", str(pid), "/T", "/F"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL
-            )
-
-        except (ValueError, OSError):
-            pass
-
-        finally:
-            if os.path.exists(pid_file):
-                os.remove(pid_file)
+        os.remove(pid_file)
 
 
-# Закриваємо програми
+# Запускаємо програму, якщо вона ще не працює
+def start_one_program(filename, script_name):
+    pid = get_program_pid(filename, script_name)
+
+    if pid is not None:
+        print(script_name, "вже запущена")
+        return
+
+    script_path = os.path.join(folder, script_name)
+
+    process = subprocess.Popen(
+        [sys.executable, script_path]
+    )
+
+    processes.append(process)
+
+    # Чекаємо створення PID-файлу
+    for i in range(30):
+        pid = get_program_pid(filename, script_name)
+
+        if pid is not None:
+            print(script_name, "запущена")
+            return
+
+        if process.poll() is not None:
+            break
+
+        time.sleep(0.1)
+
+    raise RuntimeError(
+        f"Не вдалося запустити {script_name}"
+    )
+
+
+# Закриваємо обидві дочірні програми
 def stop_programs():
-    for process in processes:
-        if process.poll() is None:
-            process.terminate()
+    stop_by_pid("Object2.pid", "Object2.py")
+    stop_by_pid("Object3.pid", "Object3.py")
 
     for process in processes:
         if process.poll() is None:
@@ -102,10 +171,6 @@ def stop_programs():
                 process.wait()
 
     processes.clear()
-
-    # Закриваємо також програми, запущені окремо
-    stop_by_pid("Object2.pid")
-    stop_by_pid("Object3.pid")
 
 
 # Запуск або оновлення програм
@@ -132,51 +197,28 @@ def start_programs():
         return
 
     try:
-        # Записуємо нові параметри
+        # Передаємо нові параметри
         write_parameters(nPoint, xMin, xMax, yMin, yMax)
 
-        # Перевіряємо, чи працюють обидві програми
-        if len(processes) == 2 and all(
-            process.poll() is None for process in processes
-        ):
-            return
-
-        # Якщо одна з програм не працює,
-        # закриваємо попередні екземпляри
-        if processes:
-            stop_programs()
-        else:
-            stop_by_pid("Object2.pid")
-            stop_by_pid("Object3.pid")
-
-        object2_path = os.path.join(folder, "Object2.py")
-        object3_path = os.path.join(folder, "Object3.py")
-
-        # Запускаємо Object2
-        object2 = subprocess.Popen(
-            [sys.executable, object2_path]
-        )
-
-        processes.append(object2)
-
-        # Запускаємо Object3
-        object3 = subprocess.Popen(
-            [sys.executable, object3_path]
-        )
-
-        processes.append(object3)
+        # Перевіряємо та запускаємо програми
+        start_one_program("Object2.pid", "Object2.py")
+        start_one_program("Object3.pid", "Object3.py")
 
     except Exception as error:
-        stop_programs()
         messagebox.showerror("Помилка запуску", str(error))
 
 
-# Закриття програм
+# Закриття головної програми
 def close_program():
     stop_programs()
 
     if os.path.exists(parameters_file):
         os.remove(parameters_file)
+
+    temp_file = parameters_file + ".tmp"
+
+    if os.path.exists(temp_file):
+        os.remove(temp_file)
 
     root.destroy()
 
